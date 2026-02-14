@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Калькулятор Pro (Auto)</title>
+    <style>
+        /* Настройки темы */
+        :root {
+            --bg-color: #f4f4f9;
+            --card-bg: #ffffff;
+            --text-color: #333333;
+            --label-color: #555555;
+            --input-bg: #ffffff;
+            --input-border: #dddddd;
+            --result-bg: #e9ecef;
+            --hr-color: #cccccc;
+        }
+
+        [data-theme="dark"] {
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --text-color: #e0e0e0;
+            --label-color: #b0b0b0;
+            --input-bg: #2d2d2d;
+            --input-border: #444444;
+            --result-bg: #2d2d2d;
+            --hr-color: #444444;
+        }
+
+        body { 
+            font-family: -apple-system, system-ui, sans-serif; 
+            padding: 20px; 
+            background: var(--bg-color); 
+            color: var(--text-color);
+            transition: all 0.3s ease;
+        }
+
+        .card { 
+            background: var(--card-bg); 
+            padding: 20px; 
+            border-radius: 15px; 
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3); 
+            max-width: 400px; 
+            margin: 0 auto; 
+        }
+
+        .theme-toggle { text-align: right; margin-bottom: 10px; }
+        .theme-btn {
+            background: none; border: 1px solid var(--input-border);
+            color: var(--text-color); padding: 5px 10px;
+            border-radius: 20px; font-size: 12px; cursor: pointer;
+        }
+
+        h2 { text-align: center; margin-bottom: 20px; }
+        label { display: block; margin-top: 15px; font-weight: bold; color: var(--label-color); }
+        
+        input { 
+            width: 100%; padding: 12px; margin-top: 5px; 
+            border: 1px solid var(--input-border); 
+            border-radius: 8px; font-size: 16px; box-sizing: border-box; 
+            background: var(--input-bg);
+            color: var(--text-color);
+        }
+
+        /* Блок результата всегда виден, но чуть прозрачен, пока нули */
+        .result { margin-top: 25px; padding: 15px; background: var(--result-bg); border-radius: 10px; transition: opacity 0.3s;}
+        .result h3 { margin: 0; text-align: center; font-size: 24px; }
+        hr { border: 0; border-top: 1px solid var(--hr-color); margin: 15px 0; }
+        
+        .breakdown { font-size: 14px; margin-top: 10px; }
+        .row { display: flex; justify-content: space-between; margin-bottom: 5px; }
+        .red { color: #ff6b6b; }
+        .green { color: #51cf66; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div class="theme-toggle">
+        <button class="theme-btn" onclick="toggleTheme()" id="themeBtn">🌙 Темная тема</button>
+    </div>
+    
+    <h2>⚡️ Быстрый Расчет</h2>
+    
+    <label>Закупка (Себестоимость) ₽</label>
+    <input type="text" id="cost" placeholder="1000" inputmode="decimal" oninput="calculate()">
+
+    <label>Желаемая прибыль % (ROI)</label>
+    <input type="text" id="margin" value="30" inputmode="decimal" oninput="calculate()">
+
+    <label>Фикс. расход (Логистика) ₽</label>
+    <input type="text" id="fixed" value="100" inputmode="decimal" oninput="calculate()">
+
+    <label>Комиссия категории %</label>
+    <input type="text" id="com1" value="15" inputmode="decimal" oninput="calculate()">
+
+    <label>Прочие услуги % (Эквайринг)</label>
+    <input type="text" id="com2" value="5" inputmode="decimal" oninput="calculate()">
+
+    <label>Налог % (УСН)</label>
+    <input type="text" id="tax" value="6" inputmode="decimal" oninput="calculate()">
+
+    <div class="result" id="output">
+        <div style="text-align:center; margin-bottom:10px; opacity: 0.7; font-size: 14px;">Рекомендуемая цена:</div>
+        <h3 id="finalPrice">0 ₽</h3>
+        <hr>
+        <div class="breakdown">
+            <div class="row"><span>Маркетплейс:</span> <span class="red" id="mpCut">0 ₽</span></div>
+            <div class="row"><span>Налог:</span> <span class="red" id="taxCut">0 ₽</span></div>
+            <div class="row"><span>Логистика:</span> <span class="red" id="logCut">0 ₽</span></div>
+            <div class="row"><span>Чистая прибыль:</span> <span class="green" id="profit">0 ₽</span></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- ТЕМНАЯ ТЕМА ---
+    function toggleTheme() {
+        const currentTheme = document.documentElement.getAttribute('data-theme');
+        const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', newTheme);
+        localStorage.setItem('theme', newTheme);
+        updateBtnText(newTheme);
+    }
+    function updateBtnText(theme) {
+        document.getElementById('themeBtn').innerText = theme === 'dark' ? '☀️ Светлая тема' : '🌙 Темная тема';
+    }
+    const savedTheme = localStorage.getItem('theme') || 'light';
+    document.documentElement.setAttribute('data-theme', savedTheme);
+    updateBtnText(savedTheme);
+
+    // --- РАСЧЕТЫ ---
+    function getNum(id) {
+        let val = document.getElementById(id).value;
+        val = val.replace(',', '.').replace(/\s/g, '');
+        return parseFloat(val) || 0;
+    }
+
+    function calculate() {
+        let cost = getNum('cost');
+        let marginPercent = getNum('margin');
+        let fixed = getNum('fixed');
+        let com1 = getNum('com1');
+        let com2 = getNum('com2');
+        let taxPercent = getNum('tax');
+
+        let totalPercentExpense = com1 + com2 + taxPercent;
+
+        // Если комиссии > 100%, пишем ошибку, но не alert (чтобы не бесило при вводе)
+        if (totalPercentExpense >= 100) {
+            document.getElementById('finalPrice').innerText = "Ошибка %";
+            return;
+        }
+
+        let numerator = cost * (1 + marginPercent / 100) + fixed;
+        let denominator = 1 - (totalPercentExpense / 100);
+        
+        // Если ничего не введено, не делим на ноль
+        if (denominator <= 0 || cost === 0) {
+             // Сбрасываем в ноль визуально
+             document.getElementById('finalPrice').innerText = '0 ₽';
+             document.getElementById('profit').innerText = '0 ₽';
+             return;
+        }
+
+        let finalPrice = numerator / denominator;
+
+        let mpTake = finalPrice * ((com1 + com2) / 100);
+        let taxTake = finalPrice * (taxPercent / 100);
+        let realProfit = finalPrice - mpTake - taxTake - fixed - cost;
+
+        document.getElementById('finalPrice').innerText = Math.ceil(finalPrice).toLocaleString() + ' ₽';
+        document.getElementById('mpCut').innerText = '-' + Math.round(mpTake).toLocaleString() + ' ₽';
+        document.getElementById('taxCut').innerText = '-' + Math.round(taxTake).toLocaleString() + ' ₽';
+        document.getElementById('logCut').innerText = '-' + Math.round(fixed).toLocaleString() + ' ₽';
+        document.getElementById('profit').innerText = '+' + Math.round(realProfit).toLocaleString() + ' ₽';
+    }
+    
+    // Запускаем расчет один раз при старте, чтобы всё обнулилось красиво
+    calculate();
+</script>
+
+</body>
+</html>
